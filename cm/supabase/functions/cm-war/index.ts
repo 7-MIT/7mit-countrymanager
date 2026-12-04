@@ -119,6 +119,10 @@ A.pvp_end = async ({ u, body }) => { const m = await pvpGet(body.id); if (m.a_ui
     let conq = 0; if (outcome === 'menang') { const mg = clamp(Math.round(Number(body.margin) || 0), 0, 100); if (mg >= 25) { try { conq = await conquer(m.b_code, m.a_code, mg, 1); } catch (e) { console.error(e); } } }
     prev.bDone = true; note = { conquered: conq, refund, spent, approval: f.a, stability: f.s, gdp: f.g, readiness: f.rd }; }
   await sb.from('cm_pvp').update({ status: 'done', result: { ...prev, [isB ? 'b' : 'a']: outcome } }).eq('id', m.id); return { ok: true, ...(note || {}) }; };
+// ---------- Kampanye Dunia: data tersimpan di AKUN pemain (tabel cm_campaigns per uid), bukan di baris negara mana pun ----------
+A.camp_load = async ({ u }) => { const r = must(await sb.from('cm_campaigns').select('data,updated_at').eq('uid', u.id).maybeSingle()); return { data: r?.data || null, updated_at: r?.updated_at || null }; };
+A.camp_save = async ({ u, body }) => { const d = body.data; if (!d || typeof d !== 'object' || d.v !== 2) bad('Data kampanye tidak valid'); const txt = JSON.stringify(d); if (txt.length > 250_000) bad('Data kampanye terlalu besar'); must(await sb.from('cm_campaigns').upsert({ uid: u.id, data: d, updated_at: new Date().toISOString() })); return { ok: true }; };
+A.camp_reset = async ({ u }) => { await sb.from('cm_campaigns').delete().eq('uid', u.id); return { ok: true }; };
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try { const body = await req.json().catch(() => ({})), action = String(body.action || ''); if (!A[action]) bad('Aksi tidak dikenal', 404); const u = await authUser(req), out = await A[action]({ u, body });

@@ -82,6 +82,7 @@ mapPage.after = () => hooks.initMap?.();
 // ================= NEGARA 3D =================
 import { AREAS } from './areas.js';
 import { campaignPage } from './campaign.js';
+import { electionMapCard, mountElectionMap } from './electionmap.js';
 const occOf = (code) => { let gain = 0, lost = 0; for (const o of (S.occ || [])) { if (o.holder === code) gain += o.share * (AREAS[o.victim]?.[1] || 0); if (o.victim === code) lost += o.share * (AREAS[code]?.[1] || 0); } return { gain: Math.round(gain), lost: Math.round(lost) }; };
 function landPage() {
   const c = cty(S.sel); if (!c) return skel(); const occ = occOf(c.code), km0 = AREAS[c.code]?.[1] || 0, km = km0 - occ.lost + occ.gain, id = AREAS.ID?.[1] || 1904569, mode = S.landMode || '3d';
@@ -316,12 +317,13 @@ pub.after = async () => { hooks.pubStart?.(); };
 // ================= PEMILU =================
 function elections() {
   const code = S.sel, c = cty(code), D = S.D; if (!c || !D) return skel(); const cit = S.me.citizenship === code || S.me.president === code;
-  return `<div class="grid g2">${card('Pemilu Tahun ' + S.world.year, 'vote', `<div class="sub" style="margin-bottom:10px">Pemilu diadakan setiap kali tahun dunia dimajukan. Setiap warga pemain memiliki <b>satu suara per tahun</b>. Warga NPC memilih berdasarkan kondisi negara. Jika penantang menang dan Anda presiden, kepresidenan Anda berakhir.</div>
+  return electionMapCard(code) + `<div class="grid g2">${card('Pemilu Tahun ' + S.world.year, 'vote', `<div class="sub" style="margin-bottom:10px">Pemilu diadakan setiap kali tahun dunia dimajukan. Setiap warga pemain memiliki <b>satu suara per tahun</b>. Warga NPC memilih berdasarkan kondisi negara. Jika penantang menang dan Anda presiden, kepresidenan Anda berakhir.</div>
     <div class="item"><b>${esc(c.president)}</b> (petahana) <span class="tag ${c.playerPres ? 'g' : ''}">${c.playerPres ? 'Pemain' : 'NPC'}</span><div class="sub">Kepuasan ${c.approval}% · kemakmuran ${fmt(c.prosperity)} · stabilitas ${fmt(c.stability)}</div></div>
     ${D.voted ? `<div class="banner info" style="margin-top:12px">${ic('check-check')} Anda sudah memilih tahun ini: <b>${D.voted === 'incumbent' ? 'Mempertahankan petahana' : 'Memilih penantang'}</b></div>` : `<div class="row wrap" style="margin-top:12px"><button class="btn pri" data-act="vote" data-v="incumbent" ${cit ? '' : 'disabled'}>${ic('badge-check')} Pertahankan petahana</button><button class="btn" data-act="vote" data-v="challenger" ${cit ? '' : 'disabled'}>${ic('user-round-plus')} Pilih penantang NPC</button></div>${cit ? '' : `<div class="sub" style="margin-top:6px">Jadilah warga negara ini untuk memilih.</div>`}`}`)}
   ${card('Hasil Pemilu Terakhir', 'chart-column', D.elections?.length ? D.elections.map(e => `<div style="margin-bottom:16px"><b>Tahun ${e.year}</b>${electionBars(e.result)}</div>`).join('') : empty('vote', 'Belum ada hasil pemilu. Majukan tahun untuk menggelar pemilu.'))}</div>`;
 }
 
+elections.after = () => mountElectionMap(S.sel);
 // ================= LAPORAN =================
 function report() {
   const pres = isPres(), D = pres ? S.M : S.D; if (!D) return skel(); const r = D.country.report;
