@@ -2,7 +2,7 @@
 // bicara dengan NPC (delegasi, Sekjen, petugas, jurnalis, staf) dan pemain lain secara langsung.
 import * as THREE from './lib/three.module.js';
 import { S, $, $$, esc, ic, api, toast, refreshIcons, cty, sb } from './core.js';
-import { buildHallDetails } from './ungahall.js';
+import { buildHallDetails, groundY } from './ungahall.js';
 
 let U = null; // sesi aktif
 const rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
@@ -132,15 +132,15 @@ export async function openUNGA() {
     // gerak
     let fx = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0) + joy.x, fz = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['w'] || keys['arrowup'] ? 1 : 0) + joy.y; const mag = Math.min(1, Math.hypot(fx, fz)), moving = mag > .1 && !sp.sit;
     if (sp.sit && mag > .5) stand();
-    if (moving) { const sy = Math.sin(sp.yaw), cy = Math.cos(sp.yaw), dx = (fx * cy + fz * sy) / mag, dz2 = (-fx * sy + fz * cy) / mag; let nx = sp.x + dx * 3.1 * mag * dt, nz = sp.z + dz2 * 3.1 * mag * dt; const rr = Math.hypot(nx, nz); if (rr > 34) { nx *= 34 / rr; nz *= 34 / rr; } if (me.role !== 'presiden' && me.role !== 'ketua' && nz < dz + 3.8 && Math.abs(nx) < 12) { nz = Math.max(nz, dz + 3.8); } sp.x = nx; sp.z = nz; sp.ry = Math.atan2(dx, dz2); sp.y = (me.role === 'presiden' || me.role === 'ketua') && nz < dz + 4 && Math.abs(nx) < 12 ? .5 : (() => { let h = 0; for (const s of seats) { if (Math.hypot(s.x - nx, s.z - nz) < 1.4) h = Math.max(h, s.y); } return h; })(); }
-    myAvatar.position.set(sp.x, sp.y, sp.z); myAvatar.rotation.y = sp.ry; setSit(myAvatar, sp.sit); walkAnim(myAvatar, t, moving);
+    if (moving) { const sy = Math.sin(sp.yaw), cy = Math.cos(sp.yaw), dx = (fx * cy + fz * sy) / mag, dz2 = (-fx * sy + fz * cy) / mag; let nx = sp.x + dx * 3.1 * mag * dt, nz = sp.z + dz2 * 3.1 * mag * dt; const rr = Math.hypot(nx, nz); if (rr > 34) { nx *= 34 / rr; nz *= 34 / rr; } if (me.role !== 'presiden' && me.role !== 'ketua' && nz < dz + 3.8 && Math.abs(nx) < 12) { nz = Math.max(nz, dz + 3.8); } sp.x = nx; sp.z = nz; sp.ry = Math.atan2(dx, dz2); /* tinggi mengikuti undakan (lihat groundY) */ }
+    if (!sp.sit) { const onStage = (me.role === 'presiden' || me.role === 'ketua') && sp.z < dz + 4 && Math.abs(sp.x) < 12; sp.y += ((onStage ? .5 : groundY(sp.x, sp.z, dz)) - sp.y) * Math.min(1, dt * 14); } myAvatar.position.set(sp.x, sp.y, sp.z); myAvatar.rotation.y = sp.ry; setSit(myAvatar, sp.sit); walkAnim(myAvatar, t, moving);
     // kamera
     const eye = sp.sit ? 1.25 : 1.5, cd = sp.sit ? Math.min(sp.dist, 3.2) : sp.dist; cam.position.set(sp.x - Math.sin(sp.yaw) * cd * Math.cos(sp.pitch), sp.y + eye + Math.sin(sp.pitch) * cd, sp.z - Math.cos(sp.yaw) * cd * Math.cos(sp.pitch)); cam.lookAt(sp.x, sp.y + eye - .1, sp.z);
     // NPC
     for (const n of npcs) { const u = n.userData; if (u.npc?.kind === 'delegate' && n.visible) { u.head.rotation.y = Math.sin(t * .4 + u.seat) * .35; if (Date.now() < (U.speaking || 0)) { u.armL.rotation.x = Math.max(0, Math.sin(t * 8 + u.seat)) * -1.2; u.armR.rotation.x = Math.max(0, Math.sin(t * 8 + u.seat + 1)) * -1.2; } else { u.armL.rotation.x = u.armR.rotation.x = -.6; } } }
-    for (const g of [...guards, ...staff]) { const a = g.w[g.i], b = g.w[(g.i + 1) % g.w.length], d = Math.hypot(b.x - g.p.position.x, b.z - g.p.position.z); if (d < .4) g.i = (g.i + 1) % g.w.length; else { const dx = (b.x - g.p.position.x) / d, dz3 = (b.z - g.p.position.z) / d; g.p.position.x += dx * g.sp * dt; g.p.position.z += dz3 * g.sp * dt; g.p.rotation.y = Math.atan2(dx, dz3); } walkAnim(g.p, t + g.i, true); }
+    for (const g of [...guards, ...staff]) { const a = g.w[g.i], b = g.w[(g.i + 1) % g.w.length], d = Math.hypot(b.x - g.p.position.x, b.z - g.p.position.z); if (d < .4) g.i = (g.i + 1) % g.w.length; else { const dx = (b.x - g.p.position.x) / d, dz3 = (b.z - g.p.position.z) / d; g.p.position.x += dx * g.sp * dt; g.p.position.z += dz3 * g.sp * dt; g.p.rotation.y = Math.atan2(dx, dz3); } g.p.position.y = groundY(g.p.position.x, g.p.position.z, dz); walkAnim(g.p, t + g.i, true); }
     flash -= dt; if (flash < 0) { flash = 2 + Math.random() * 3; const pj = press[Math.floor(Math.random() * press.length)], fl = new THREE.PointLight(0xffffff, 60, 8); fl.position.set(pj.position.x, 1.6, pj.position.z); scene.add(fl); setTimeout(() => scene.remove(fl), 90); }
-    for (const [id, e] of others) { e.x += (e.tx - e.x) * Math.min(1, dt * 6); e.z += (e.tz - e.z) * Math.min(1, dt * 6); const mv = Math.hypot(e.tx - e.x, e.tz - e.z) > .05; e.ry += Math.atan2(Math.sin(e.try - e.ry), Math.cos(e.try - e.ry)) * Math.min(1, dt * 8); e.p.position.set(e.x, e.sit ? .45 : 0, e.z); e.p.rotation.y = e.ry; setSit(e.p, !!e.sit); walkAnim(e.p, t, mv); }
+    for (const [id, e] of others) { e.x += (e.tx - e.x) * Math.min(1, dt * 6); e.z += (e.tz - e.z) * Math.min(1, dt * 6); const mv = Math.hypot(e.tx - e.x, e.tz - e.z) > .05; e.ry += Math.atan2(Math.sin(e.try - e.ry), Math.cos(e.try - e.ry)) * Math.min(1, dt * 8); e.p.position.set(e.x, groundY(e.x, e.z, dz) + (e.sit ? .45 : 0), e.z); e.p.rotation.y = e.ry; setSit(e.p, !!e.sit); walkAnim(e.p, t, mv); }
     // pelat nama & label
     plates.forEach(p => { p.visible = Math.hypot(p.position.x - sp.x, p.position.z - sp.z) < 13 && Math.hypot(p.position.x - sp.x, p.position.z - sp.z) > 1.6; });
     const proj = (obj, h = 2.0) => { vtmp.copy(obj.position); vtmp.y += h; vtmp.project(cam); return vtmp.z > 1 || vtmp.z < -1 ? null : { x: (vtmp.x * .5 + .5) * W(), y: (-vtmp.y * .5 + .5) * H() }; };
