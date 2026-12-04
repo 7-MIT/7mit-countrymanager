@@ -82,6 +82,7 @@ mapPage.after = () => hooks.initMap?.();
 // ================= NEGARA 3D =================
 import { AREAS } from './areas.js';
 import { campaignPage } from './campaign.js';
+import { helpPage } from './help.js';
 import { electionMapCard, mountElectionMap } from './electionmap.js';
 const occOf = (code) => { let gain = 0, lost = 0; for (const o of (S.occ || [])) { if (o.holder === code) gain += o.share * (AREAS[o.victim]?.[1] || 0); if (o.victim === code) lost += o.share * (AREAS[code]?.[1] || 0); } return { gain: Math.round(gain), lost: Math.round(lost) }; };
 function landPage() {
@@ -438,8 +439,8 @@ function uu() {
 export const PAGES = {
   dash: { t: 'Dasbor', i: 'layout-dashboard', r: dash, live: true }, map: { t: 'Peta Dunia', i: 'map', r: mapPage }, land: { t: 'Negara 3D', i: 'mountain', r: landPage }, inbox: { t: 'Laporan Rakyat', i: 'inbox', r: inbox }, policy: { t: 'Kebijakan Ekonomi', i: 'sliders-horizontal', r: policy }, trade: { t: 'Perdagangan', i: 'handshake', r: trade },
   treasury: { t: 'Kas & Transfer', i: 'vault', r: treasury }, politics: { t: 'Politik & Kabinet', i: 'landmark', r: politics }, gov: { t: 'Pemerintahan', i: 'scale', r: gov }, struktur: { t: 'Pusat Pemerintahan', i: 'castle', r: struktur }, jabatan: { t: 'Jabatan & Lembaga', i: 'briefcase-business', r: jabatan }, uu: { t: 'Legislasi', i: 'scroll-text', r: uu }, pop: { t: 'Kependudukan', i: 'users', r: pop },
-  diplo: { t: 'Diplomasi & Pertahanan', i: 'shield', r: diplo }, civic: { t: 'Warga', i: 'megaphone', r: civic }, social: { t: 'Sosial', i: 'messages-square', r: social }, publik: { t: 'Sosial (Publik)', i: 'globe', r: pub }, perang: { t: 'Medan Perang 3D', i: 'swords', r: perang }, kampanye: { t: 'Kampanye Dunia', i: 'flag', r: campaignPage }, elections: { t: 'Pemilu', i: 'vote', r: elections },
+  diplo: { t: 'Diplomasi & Pertahanan', i: 'shield', r: diplo }, civic: { t: 'Warga', i: 'megaphone', r: civic }, social: { t: 'Sosial', i: 'messages-square', r: social }, publik: { t: 'Sosial (Publik)', i: 'globe', r: pub }, perang: { t: 'Medan Perang 3D', i: 'swords', r: perang }, kampanye: { t: 'Kampanye Dunia', i: 'flag', r: campaignPage }, bantuan: { t: 'Pusat Bantuan', i: 'life-buoy', r: helpPage }, elections: { t: 'Pemilu', i: 'vote', r: elections },
   report: { t: 'Laporan Tahun', i: 'newspaper', r: report }, leader: { t: 'Leaderboard', i: 'trophy', r: leader, live: true }, news: { t: 'Berita', i: 'rss', r: news, live: true }, admin: { t: 'Admin UN', i: 'shield-alert', r: admin, admin: true },
 };
-Object.values(PAGES).forEach((p, i) => { const k = Object.keys(PAGES)[i]; const fn = { dash, map: mapPage, land: landPage, inbox, policy, trade, treasury, politics, gov, struktur, jabatan, uu, pop, diplo, civic, social, publik: pub, perang, kampanye: campaignPage, elections, report, leader, news, admin }[k]; if (fn && fn.after) p.after = fn.after; });
+Object.values(PAGES).forEach((p, i) => { const k = Object.keys(PAGES)[i]; const fn = { dash, map: mapPage, land: landPage, inbox, policy, trade, treasury, politics, gov, struktur, jabatan, uu, pop, diplo, civic, social, publik: pub, perang, kampanye: campaignPage, bantuan: helpPage, elections, report, leader, news, admin }[k]; if (fn && fn.after) p.after = fn.after; });
 export const mapMetrics = METRICS; export { convPreview };
