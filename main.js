@@ -36,7 +36,7 @@ function showGate(msg) {
 }
 
 // ================= SHELL =================
-const NAV_GROUPS = [['dash', 'map', 'land', 'leader', 'news'], ['inbox', 'policy', 'trade', 'treasury', 'politics', 'gov', 'struktur', 'jabatan', 'uu', 'pop', 'diplo', 'perang', 'kampanye'], ['civic', 'social', 'publik', 'elections', 'report'], ['admin']];
+const NAV_GROUPS = [['dash', 'map', 'land', 'leader', 'news'], ['inbox', 'policy', 'trade', 'treasury', 'politics', 'gov', 'struktur', 'jabatan', 'uu', 'pop', 'diplo', 'perang', 'kampanye'], ['civic', 'social', 'publik', 'elections', 'report', 'bantuan'], ['admin']];
 function shell() {
   app.innerHTML = `<div class="shell"><aside class="side" id="side"><div class="brand"><div class="logo"><span class="wordmark" style="font-size:20px">7</span></div><span class="wordmark">country<b>.7mit</b></span></div>${NAV_GROUPS.map(g => g.filter(k => !PAGES[k].admin || S.me.admin).map(k => `<button class="nav" data-nav="${k}">${ic(PAGES[k].i)} <span>${PAGES[k].t}</span>${k === 'trade' || k === 'diplo' ? `<span class="dot hidden" data-pend></span>` : k === 'inbox' ? `<span class="dot hidden" data-rep></span>` : ''}</button>`).join('')).filter(Boolean).join('<div class="sep"></div>')}
    <div style="flex:1"></div><div class="sep"></div><button class="nav" data-act="openUN">${ic('globe')} <span>Sidang PBB</span></button><button class="nav" data-act="openCapital">${ic('building-2')} <span>Kota 3D</span></button><button class="nav" data-act="account">${ic('circle-user-round')} <span>Akun</span></button><button class="nav" data-act="toStart">${ic('house')} <span>Menu awal</span></button><button class="nav" data-act="help">${ic('circle-help')} <span>Bantuan</span></button><button class="nav" data-act="logout">${ic('log-out')} <span>Keluar</span></button></aside>
@@ -316,7 +316,7 @@ const A = {
   langSet: (el) => { setLang(el.dataset.v); closeModal(); toast(({ id: 'Bahasa: Indonesia', en: 'Language: English', jv: 'Basa: Jawa', su: 'Basa: Sunda' })[el.dataset.v], 'ok'); },
   toStart: () => startHooks.start(),
   logout: async () => { releaseBeacon(); await sb.auth.signOut(); location.reload(); },
-  help: () => tutorial(0),
+  help: () => go('bantuan'),
   pick: (el) => { const keep = S.page; pick(el.dataset.code); if (keep === 'leader' || keep === 'dash') go('dash'); },
   goDash: () => go('dash'),
   claimSel: (el) => act(el, 'claim', { code: S.sel }, () => `Anda kini Presiden ${cty(S.sel)?.name}`, async () => { await sync(true); await Promise.all([loadMine(true), loadSel(true)]); updateChrome(); render(); }),
@@ -650,4 +650,5 @@ sb.auth.onAuthStateChange((ev, session) => { if (session) S.token = session.acce
 window.__cm = { S, sync, go, pick, render, get land() { return LAND; }, get city() { return CITY; } };
 hooks.campaignBattle = ({ meInfo, enemyInfo, budget, mods, mode, diff, onDone, onClose }) => { const ec = cty(enemyInfo.code), mc = cty(meInfo.code) || ec, theatre = theatreOf(mc, ec);
   openWar3D({ me: meInfo, enemy: enemyInfo, training: true, note: 'Kampanye Dunia: hasil diterapkan ke kampanyemu (tidak memengaruhi dunia bersama).', theatre, ...terrainOf(enemyInfo.code), budget, mods, mode, diff, getStrategy: async (snap) => (await api('war_strategy', { snap }, { quiet: true })).strategy, onResult: async (R) => { onDone?.({ ...R, theatre }); return 'Hasil diterapkan ke Kampanye Dunia.'; }, onClose }); };
+document.addEventListener('help-tour', () => tutorial(0));
 window.__cmWar = { startWar, pvpPoll };

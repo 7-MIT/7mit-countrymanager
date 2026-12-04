@@ -1,7 +1,8 @@
 // country.7mit — Ruang Sidang Majelis Umum PBB 3D: jelajah bebas, duduk di kursi delegasi, pidato di podium,
 // bicara dengan NPC (delegasi, Sekjen, petugas, jurnalis, staf) dan pemain lain secara langsung.
 import * as THREE from './lib/three.module.js';
-import { S, $, $$, esc, ic, api, toast, refreshIcons, cty } from './core.js';
+import { S, $, $$, esc, ic, api, toast, refreshIcons, cty, sb } from './core.js';
+import { buildHallDetails } from './ungahall.js';
 
 let U = null; // sesi aktif
 const rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
@@ -62,6 +63,7 @@ export async function openUNGA() {
   for (let row = 0; row < ROWS; row++) { const rho = 12 + row * 2.5 - 1.1, riser = new THREE.Mesh(new THREE.RingGeometry(rho - .3, rho + 1.4, 64, 1, Math.PI / 2 - 1.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x14284a, roughness: .9, side: THREE.DoubleSide })); riser.rotation.x = -Math.PI / 2; riser.rotation.z = Math.PI; riser.position.set(0, row * .4 + .01, dz); scene.add(riser); }
   // negara & kursi
   const list = [...S.countries.values()].sort((a, b) => (a.region || '').localeCompare(b.region || '') || a.name.localeCompare(b.name, 'id')), seatOf = {}; list.forEach((c, i) => { if (i < seats.length) seatOf[c.code] = i; });
+  let hallFx = null; try { hallFx = buildHallDetails({ scene, renderer, dz, tex, seats, countries: list, key }); } catch (e) { console.error('hall', e); }
   const top = new Set([...list].sort((a, b) => b.gdp - a.gdp).slice(0, 110).map(c => c.code)), regC = { Asia: 0x1f3a5a, Europe: 0x2b2b2b, Africa: 0x3a2f2a, Americas: 0x1d3b34, Oceania: 0x35283f }, npcs = [], npcRoots = [], plates = [];
   const mkNpc = (p, data, x, y, z, ry, sit) => { p.position.set(x, y, z); p.rotation.y = ry; setSit(p, sit); p.userData.npc = data; scene.add(p); npcRoots.push(p); npcs.push(p); return p; };
   list.forEach(c => { const si = seatOf[c.code]; if (si === undefined) return; const s = seats[si]; if (top.has(c.code)) { const R = rnd(si * 31 + 7), p = person({ suit: regC[c.region] ?? SUITS[Math.floor(R() * SUITS.length)], skin: SKINS[Math.floor(R() * SKINS.length)], hair: HAIR[Math.floor(R() * HAIR.length)], tie: [0xaa2233, 0x1c5fa8, 0xd7b46a, 0x2a7a4a][Math.floor(R() * 4)] }); mkNpc(p, { kind: 'delegate', country: c.code, name: `Delegasi ${c.name}`, flag: c.flag }, s.x, s.y + .45, s.z, s.ry, true); p.userData.seat = si; p.userData.R = R; }
@@ -108,13 +110,25 @@ export async function openUNGA() {
     const add = (who, t) => { const d = document.createElement('div'); d.innerHTML = `<b>${esc(who)}:</b> ${esc(t)}`; $('#ungChat').appendChild(d); $('#ungChat').scrollTop = 1e9; }; $('#ungTX').onclick = () => el.classList.add('hidden');
     const go = async () => { const t = $('#ungTI').value.trim(); if (!t) return; $('#ungTI').value = ''; add('Anda', t); const b = $('#ungTS'); b.disabled = true; try { const r = await api('unga_talk', { npc: { kind: npc.kind, country: npc.country, name: npc.name }, text: t }); add(npc.name, r.reply); if (r.rel) toast(`Hubungan dengan ${npc.name.replace('Delegasi ', '')} ${r.rel > 0 ? 'membaik' : 'memburuk'} (${r.rel > 0 ? '+' : ''}${r.rel})`, r.rel > 0 ? 'ok' : 'warn'); } catch (e) {} b.disabled = false; }; $('#ungTS').onclick = go; $('#ungTI').onkeydown = (e) => { if (e.key === 'Enter') go(); }; $('#ungTI').focus(); }
   // obrolan
-  const say = async () => { const i = $('#ungIn'), t = i.value.trim(); if (!t) return; i.value = ''; try { await api('unga_say', { text: t }); poll(); } catch (e) {} }; $('#ungSend').onclick = say; $('#ungIn').onkeydown = (e) => { if (e.key === 'Enter') say(); }; $('#ungLogT').onclick = () => logEl.classList.toggle('hidden');
+  const say = async () => { const i = $('#ungIn'), t = i.value.trim(); if (!t) return; i.value = ''; try { await api('unga_say', { text: t }); poll(); rt?.send({ type: 'broadcast', event: 'ping', payload: {} }); } catch (e) {} }; $('#ungSend').onclick = say; $('#ungIn').onkeydown = (e) => { if (e.key === 'Enter') say(); }; $('#ungLogT').onclick = () => logEl.classList.toggle('hidden');
   // jaringan
-  let busy = false, alive = true; async function poll() { if (busy || !alive) return; busy = true; try { const r = await api('unga_sync', { x: +sp.x.toFixed(2), z: +sp.z.toFixed(2), ry: +sp.ry.toFixed(2), sit: sp.sit, after }, { quiet: true }); const seen = new Set(); for (const o of r.others) { seen.add(o.uid); let e = others.get(o.uid); if (!e) { const p = person({ suit: o.role === 'ketua' ? 0x16406e : o.role === 'presiden' ? 0x6a1626 : 0x34405a, tie: o.role === 'presiden' ? 0xd7b46a : 0xffffff, skin: SKINS[o.uid.charCodeAt(0) % 6], accent: o.role === 'presiden' ? 0xffd166 : 0x4aa3ff }); p.userData.pl = o; scene.add(p); e = { p, x: o.x, z: o.z, ry: o.ry, sit: o.sit }; others.set(o.uid, e); if (o.country && seatOf[o.country] !== undefined) { const n = npcs.find(n => n.userData.seat === seatOf[o.country]); if (n) n.visible = false; } } e.tx = o.x; e.tz = o.z; e.try = o.ry; e.sit = o.sit; e.data = o; } for (const [id, e] of others) if (!seen.has(id)) { scene.remove(e.p); others.delete(id); labels.get('p' + id)?.remove(); labels.delete('p' + id); } r.log.forEach(addLog); } catch (e) {} busy = false; }
+  let busy = false, alive = true; async function poll() { if (busy || !alive) return; busy = true; try { const r = await api('unga_sync', { x: +sp.x.toFixed(2), z: +sp.z.toFixed(2), ry: +sp.ry.toFixed(2), sit: sp.sit, after }, { quiet: true }); const seen = new Set(); for (const o of r.others) { seen.add(o.uid); let e = others.get(o.uid); if (!e) { const p = person({ suit: o.role === 'ketua' ? 0x16406e : o.role === 'presiden' ? 0x6a1626 : 0x34405a, tie: o.role === 'presiden' ? 0xd7b46a : 0xffffff, skin: SKINS[o.uid.charCodeAt(0) % 6], accent: o.role === 'presiden' ? 0xffd166 : 0x4aa3ff }); p.userData.pl = o; scene.add(p); e = { p, x: o.x, z: o.z, ry: o.ry, sit: o.sit }; others.set(o.uid, e); if (o.country && seatOf[o.country] !== undefined) { const n = npcs.find(n => n.userData.seat === seatOf[o.country]); if (n) n.visible = false; } } if (!e.rtAt || performance.now() - e.rtAt > 1500) { e.tx = o.x; e.tz = o.z; e.try = o.ry; e.sit = o.sit; } e.data = o; } for (const [id, e] of others) if (!seen.has(id)) { scene.remove(e.p); others.delete(id); labels.get('p' + id)?.remove(); labels.delete('p' + id); } r.log.forEach(addLog); } catch (e) {} busy = false; }
   const netT = setInterval(poll, 1500); poll();
+
+  // ---------- multiplayer real-time: posisi 10×/dtk, kehadiran (presence), emote, dan ping obrolan instan lewat Supabase Realtime ----------
+  let rt = null, rtN = 1, lastSend = 0, lastPos = '';
+  const online = () => { let c = ov.querySelector('#ungOnline'); if (!c) { c = document.createElement('span'); c.id = 'ungOnline'; c.className = 'chip'; ov.querySelector('.ung-top')?.appendChild(c); } c.innerHTML = `${ic('users')} ${rtN} pemain di aula`; refreshIcons(); };
+  try { rt = sb.channel('unga-hall', { config: { broadcast: { self: false }, presence: { key: me.uid } } });
+    rt.on('broadcast', { event: 'pos' }, ({ payload: o }) => { const e = others.get(o.uid); if (e) { e.tx = o.x; e.tz = o.z; e.try = o.ry; e.sit = o.sit; e.rtAt = performance.now(); } })
+      .on('broadcast', { event: 'ping' }, () => poll()).on('broadcast', { event: 'emo' }, ({ payload: o }) => { const w = others.get(o.uid); if (w) bubble(w.p, o.e, 3200, 'emo'); })
+      .on('presence', { event: 'sync' }, () => { rtN = Math.max(1, Object.keys(rt.presenceState()).length); online(); })
+      .subscribe(async (s) => { if (s === 'SUBSCRIBED') { try { await rt.track({ uid: me.uid, name: me.name, country: me.country }); } catch (e) {} } }); } catch (e) { rt = null; }
+  online();
+  const emo = document.createElement('div'); emo.className = 'ung-emo'; emo.innerHTML = ['👏', '👍', '✋', '❤️', '😮'].map(x => `<button data-e="${x}">${x}</button>`).join(''); ov.appendChild(emo);
+  emo.onclick = (ev) => { const b = ev.target.closest('[data-e]'); if (!b) return; bubble(myAvatar, b.dataset.e, 3200, 'emo'); rt?.send({ type: 'broadcast', event: 'emo', payload: { uid: me.uid, e: b.dataset.e } }); };
   // loop
   const clock = new THREE.Clock(); let raf = 0, t = 0, flash = 0; const vtmp = new THREE.Vector3();
-  const loop = () => { raf = requestAnimationFrame(loop); const dt = Math.min(.05, clock.getDelta()); t += dt;
+  const loop = () => { raf = requestAnimationFrame(loop); const dt = Math.min(.05, clock.getDelta()); t += dt; hallFx?.update(t); { const nowT = performance.now(); if (rt && nowT - lastSend > 100) { const k = `${sp.x.toFixed(2)}|${sp.z.toFixed(2)}|${sp.ry.toFixed(2)}|${sp.sit}`; if (k !== lastPos || nowT - lastSend > 1000) { lastPos = k; lastSend = nowT; rt.send({ type: 'broadcast', event: 'pos', payload: { uid: me.uid, x: +sp.x.toFixed(2), z: +sp.z.toFixed(2), ry: +sp.ry.toFixed(2), sit: sp.sit } }); } } }
     // gerak
     let fx = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0) + joy.x, fz = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['w'] || keys['arrowup'] ? 1 : 0) + joy.y; const mag = Math.min(1, Math.hypot(fx, fz)), moving = mag > .1 && !sp.sit;
     if (sp.sit && mag > .5) stand();
@@ -139,7 +153,7 @@ export async function openUNGA() {
     renderer.render(scene, cam); };
   loop();
   const onResize = () => { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); }; addEventListener('resize', onResize);
-  U.dispose = () => { alive = false; clearInterval(netT); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('resize', onResize); api('unga_leave', {}, { quiet: true }).catch(() => {}); scene.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose?.(); x.dispose?.(); }); }); renderer.dispose(); ov.remove(); U = null; };
+  U.dispose = () => { alive = false; try { rt && sb.removeChannel(rt); } catch (e) {} emo.remove(); clearInterval(netT); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('resize', onResize); api('unga_leave', {}, { quiet: true }).catch(() => {}); scene.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose?.(); x.dispose?.(); }); }); renderer.dispose(); ov.remove(); U = null; };
   $('#ungX').onclick = () => U?.dispose(); window.__unga = { sp, seats, npcs, get others() { return others; }, sitAt, onPod, talk };
 }
 export const closeUNGA = () => U?.dispose?.();
