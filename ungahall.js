@@ -13,6 +13,8 @@ function envMap(renderer) {
   for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(14, 6), new THREE.MeshBasicMaterial({ color: 0xfff3d8, side: THREE.DoubleSide })); const a = i / 6 * Math.PI * 2; p.position.set(Math.cos(a) * 32, 26, Math.sin(a) * 32); p.lookAt(0, 0, 0); es.add(p); }
   const tx = pm.fromScene(es, .02).texture; pm.dispose(); return tx; }
 
+// tinggi tanah di (x,z): undak-undak kursi turun bertahap sampai dasar; dipakai pemain, pemain lain, dan staf agar berjalan MENGIKUTI undakan
+export function groundY(x, z, dz) { const q = z - dz, rho = Math.hypot(x, q), th = Math.atan2(x, q); if (Math.abs(th) > 1.14 || rho < 10.75) return 0; if (rho > 30.75) return rho < 37.6 ? 2.8 : 0; return Math.min(7, Math.max(0, Math.floor((rho - 10.75) / 2.5))) * .4; }
 export function buildHallDetails({ scene, renderer, dz, tex, seats, countries, key }) {
   const R = rng(4242), root = new THREE.Group(); root.name = 'hallDetails'; scene.add(root); const add = (o) => { root.add(o); return o; };
   // pantulan lingkungan + bayangan lembut
@@ -22,6 +24,14 @@ export function buildHallDetails({ scene, renderer, dz, tex, seats, countries, k
   scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry' && o.material?.map && Math.abs(o.rotation.x + Math.PI / 2) < .01) { o.receiveShadow = true; if (o.material) { o.material.map = tileT; o.material.roughness = .3; o.material.envMapIntensity = .7; o.material.needsUpdate = true; } } });
   const gold = GOLD(), goldS = GOLD(.18), marble = new THREE.MeshStandardMaterial({ color: 0x1d5a42, roughness: .22, metalness: .12, envMapIntensity: .9 });
 
+  // 0) undak-undak padat: lantai kursi turun bertahap dari baris atas sampai dasar (tanpa celah/melayang)
+  { const ROWS = 8, H = .4, SPAN = 1.08 + .06, tread = new THREE.MeshStandardMaterial({ color: 0x17365f, roughness: .9 }), riser = new THREE.MeshStandardMaterial({ color: 0x3b2b20, roughness: .6, metalness: .05 });
+    for (let row = 0; row < ROWS; row++) { const rho = 12 + row * 2.5, y = row * H;
+      const t = new THREE.Mesh(new THREE.RingGeometry(rho - 1.25, rho + 1.25, 72, 1, -SPAN - Math.PI / 2, SPAN * 2), tread); t.rotation.x = -Math.PI / 2; t.position.set(0, y - .006, dz); t.receiveShadow = true; add(t);
+      const rw = new THREE.Mesh(new THREE.CylinderGeometry(rho - 1.25, rho - 1.25, H + .02, 72, 1, true, -SPAN, SPAN * 2), riser); rw.material.side = THREE.DoubleSide; rw.position.set(0, y - H / 2, dz); rw.receiveShadow = true; add(rw);
+      for (const sg of [-1, 1]) { const th = sg * SPAN, wall = new THREE.Mesh(new THREE.BoxGeometry(.25, y + .02, 2.5), riser); wall.position.set(Math.sin(th) * rho, (y + .02) / 2, dz + Math.cos(th) * rho); wall.rotation.y = th; add(wall); } }
+    const top = ROWS * H - H, back = new THREE.Mesh(new THREE.RingGeometry(12 + (ROWS - 1) * 2.5 + 1.25, 37.6, 72, 1, -SPAN - Math.PI / 2, SPAN * 2), tread); back.rotation.x = -Math.PI / 2; back.position.set(0, top - .006, dz); add(back);
+    const bw = new THREE.Mesh(new THREE.CylinderGeometry(12 + (ROWS - 1) * 2.5 + 1.25, 12 + (ROWS - 1) * 2.5 + 1.25, top + .02, 72, 1, true, -SPAN, SPAN * 2), riser); bw.material.side = THREE.DoubleSide; bw.position.set(0, (top - .02) / 2, dz); add(bw); }
   // 1) karpet radial bermotif (biru PBB + cincin emas + bintang)
   const carpetT = tex(1024, 1024, (c, w) => { const m = w / 2; c.fillStyle = '#0e2a52'; c.fillRect(0, 0, w, w); for (let r = m; r > 0; r -= 26) { c.strokeStyle = r % 52 ? 'rgba(80,140,210,.22)' : 'rgba(217,178,90,.35)'; c.lineWidth = 2; c.beginPath(); c.arc(m, m, r, 0, 7); c.stroke(); } for (let i = 0; i < 24; i++) { const a = i / 24 * 7; c.save(); c.translate(m + Math.cos(a) * 380, m + Math.sin(a) * 380); c.rotate(a); c.fillStyle = 'rgba(217,178,90,.5)'; c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 7 : 16, aa = k / 10 * Math.PI * 2; c.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); } c.closePath(); c.fill(); c.restore(); } });
   const carpet = add(new THREE.Mesh(new THREE.RingGeometry(9.5, 34, 96, 1, Math.PI * .5 - 1.35, 2.7), new THREE.MeshStandardMaterial({ map: carpetT, roughness: .95 }))); carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, .03, dz); carpet.receiveShadow = true;
